@@ -149,3 +149,25 @@ test("F distribution against printed tables", () => {
   near(O.criticalF(1, 1), 161.45, 0.5);
   near(O.tailF(4.1028, 2, 10), 0.05, 1e-4);
 });
+
+test("the field book has every unit once and fits the formulas", () => {
+  for (const kind of Object.keys(O.KINDS)) {
+    const d = O.make(kind, {}, 3);
+    const [head, ...rows] = O.fieldBook(d)
+      .trim()
+      .split("\n")
+      .map((l) => l.split(","));
+    assert.equal(rows.length, d.units.length);
+    assert.ok(rows.every((r) => r.length === head.length));
+    // every factor of the formulas for R is a column, and the units are different
+    const used = (d.blocks + "*" + d.treatments).match(/\w+/g);
+    assert.ok(used.every((f) => head.includes(f)));
+    const places = d.blocks.match(/\w+/g).map((f) => head.indexOf(f));
+    assert.equal(new Set(rows.map((r) => places.map((i) => r[i]).join())).size, rows.length);
+    const a = head.indexOf("A");
+    rows.forEach((r, i) => assert.equal(r[a], "A" + (d.units[i].A + 1)));
+  }
+  const names = { A: ["dry", "wet, often", "wet"] };
+  assert.match(O.fieldBook(O.make("split-plot"), { names, result: "yield" }), /"wet, often"/);
+  assert.throws(() => O.fieldBook(O.make("split-plot"), { names: { A: ["dry"] } }), /more names/);
+});
