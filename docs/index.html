@@ -17,11 +17,11 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Takes nested and crossed field trials apart in three dimensions: one layer for each error term, and how many pieces it really has.">
 <style>
-:root{--bg:#fff;--panel:#f7f7f5;--ink:#191919;--muted:#5f5f5f;--line:#dcdcd8;--grid:#e7e7e7;--s1:#257de0;--s2:#e0601f;--s3:#009e7f;--grey:#9a9a9a;--cell:#ecebe6}
-@media (prefers-color-scheme:dark){:root{--bg:#191919;--panel:#222;--ink:#efefef;--muted:#a8a8a8;--line:#3b3b3b;--grid:#303030;--s1:#4b9cf2;--s2:#e06a2c;--s3:#10a585;--grey:#7d7d7d;--cell:#333}}
+:root{--bg:#fff;--panel:#f7f7f5;--ink:#191919;--muted:#5f5f5f;--line:#dcdcd8;--grid:#e7e7e7;--s1:#257de0;--s2:#e0601f;--s3:#009e7f;--grey:#9a9a9a;--cell:#ecebe6;--link:#1b6bc9;--go:#1b6bc9;--warm:#b84b14;--good:#00775d;--bad:#b84b14;--amber:#8f5e0a;--red:#c93a32}
+@media (prefers-color-scheme:dark){:root{--bg:#191919;--panel:#222;--ink:#efefef;--muted:#a8a8a8;--line:#3b3b3b;--grid:#303030;--s1:#4b9cf2;--s2:#e06a2c;--s3:#10a585;--grey:#7d7d7d;--cell:#333;--link:#4b9cf2;--go:#2874cc;--warm:#c0521b;--good:#10a585;--bad:#e8763a;--amber:#d99a2b;--red:#f0716a}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Georgia,"Times New Roman",serif}
 main{max-width:960px;margin:0 auto;padding:32px 16px 64px}h1{font-size:1.9rem;line-height:1.25;margin:0 0 .4em}h2{font-size:1.35rem;margin:2.2em 0 .3em;padding-top:.6em;border-top:1px solid var(--line)}
-p{max-width:46em;margin:.5em 0 1em}a{color:var(--s1)}nav{font:14px system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:6px 18px;margin:1em 0}
+p{max-width:46em;margin:.5em 0 1em}a{color:var(--link)}nav{font:14px system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:6px 18px;margin:1em 0}nav a{display:inline-block;padding:4px 0}
 .demo{font:14px/1.45 system-ui,sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;margin-bottom:14px}
 .c{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;margin-bottom:10px}
 label{display:flex;flex-direction:column;gap:2px;color:var(--muted);flex:1 1 150px;max-width:230px}
@@ -51,7 +51,7 @@ table{border-collapse:collapse;font:14px system-ui,sans-serif}td,th{border-botto
 <section id="price"><h2>3. The price of splitting</h2>
 <p>The same land and the same number of plots, once split and once with all combinations in random order. Splitting makes B more precise and A less precise.</p>
 <div class="demo"><div class="c"><label>Blocks <output id="pr-o"></output><input type="range" id="pr" min="2" max="8" value="4"></label><label>Levels of A <output id="pa-o"></output><input type="range" id="pa" min="2" max="6" value="3"></label><label>Levels of B <output id="pb-o"></output><input type="range" id="pb" min="2" max="8" value="4"></label><label>Variance between large pieces <output id="pv-o"></output><input type="range" id="pv" min="0" max="80" step="5" value="30"></label></div><div id="pp"></div><p class="note" id="pt"></p></div></section>
-<style>h3{font-size:14px;margin:0 0 6px;font-weight:600}.scroll{overflow-x:auto}#an tr.e{cursor:pointer}#an tr.e:hover td{color:var(--s1)}#an tr.on td{font-weight:600;color:var(--s1)}#an tr.s td{color:var(--muted);font-size:13px;padding-top:12px}pre{font:13px/1.5 ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px;overflow-x:auto;margin:0;white-space:pre-wrap}</style>
+<style>h3{font-size:14px;margin:0 0 6px;font-weight:600}.scroll{overflow-x:auto}#an tr.e{cursor:pointer}#an tr.e:hover td{color:var(--link)}#an tr.on td{font-weight:600;color:var(--link)}#an tr.s td{color:var(--muted);font-size:13px;padding-top:12px}pre{font:13px/1.5 ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px;overflow-x:auto;margin:0;white-space:pre-wrap}</style>
 </main>
 <script>
 /* small helpers: matrices, random numbers, charts */
@@ -90,6 +90,9 @@ s+=`<g data-r="${r}" data-c="${c}"><rect ${at} fill="var(--cell)"/>${q.a?`<rect 
 el.innerHTML=`<svg viewBox="0 0 ${C*w} ${R*w}" style="max-width:${Math.min(max,C*w)}px${click?';cursor:pointer':''}" role="img" aria-label="Field layout">${s}</svg>`;if(click)el.firstChild.onclick=e=>{const g=e.target.closest('g');if(g)click(+g.dataset.r,+g.dataset.c)}}
 let bars=(id,rows,o={})=>{const el=$(id),W=Math.max(320,Math.min(900,el.clientWidth||640)),h=30,L=o.left||150,R=64,m=o.max||Math.max(...rows.map(r=>r[1]).filter(Number.isFinite)),H=rows.length*h+6;el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.alt||'Bar chart'}">`+rows.map(([n,v,c],i)=>{const b=Number.isFinite(v)?Math.max(0,Math.min(1,v/m))*(W-L-R):0,rx=o.ref!=null?o.ref/m*(W-L-R):-1,tx=rx>=b-1&&rx<b+44?rx+6:b+6;return`<text class="i" x="${L-8}" y="${i*h+20}" text-anchor="end">${n}</text><rect x="${L}" y="${i*h+7}" width="${b.toFixed(1)}" height="18" rx="3" fill="${c||'var(--s1)'}"><title>${n}: ${(o.f||fmt)(v)}</title></rect><text class="i" x="${L+tx}" y="${i*h+20}">${(o.f||fmt)(v)}</text>`}).join('')+(o.ref!=null?`<line x1="${L+o.ref/m*(W-L-R)}" x2="${L+o.ref/m*(W-L-R)}" y1="2" y2="${H-2}" stroke="var(--ink)" stroke-dasharray="3 3"/>`:'')+'</svg>'};
 const live=(ids,f)=>{ids.forEach(i=>$(i).oninput=f);window.addEventListener('resize',f);f()};
+/* areas that scroll can be reached and moved with the keyboard */
+const reach=()=>document.querySelectorAll('main [style*="overflow"],main .scroll,main pre').forEach(e=>{const need=e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1;if(need&&e.tabIndex<0){e.tabIndex=0;e.setAttribute('role','region');e.setAttribute('aria-label',(e.closest('section')?.querySelector('h2')?.textContent||document.title).replace(/^\d+\. /,'')+', scrolls')}else if(!need&&e.getAttribute('role')==='region'){e.removeAttribute('tabindex');e.removeAttribute('role');e.removeAttribute('aria-label')}});
+['load','resize','input','click'].forEach(e=>addEventListener(e,()=>setTimeout(reach,300)));
 const O=(()=>{const M={};
 Object.assign(M,(()=>{
 // Model formulas of Wilkinson and Rogers: a + b, a:b, a*b, a/b, brackets.
