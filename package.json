@@ -1,0 +1,41 @@
+{
+  "name": "origami-splitplot",
+  "version": "0.1.0",
+  "description": "Unfold a split plot",
+  "type": "module",
+  "exports": "./src/index.js",
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "author": "Lunganlung P. G.",
+  "license": "MIT",
+  "keywords": [
+    "split-plot design",
+    "strip-plot design",
+    "error strata",
+    "Hasse diagram",
+    "analysis of variance",
+    "lme4",
+    "teaching"
+  ],
+  "homepage": "https://lunganlungpg.github.io/origami-splitplot/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lunganlungpg/origami-splitplot.git"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "examples": "node examples/run.js",
+    "format": "prettier --write src tests examples",
+    "check": "prettier --check src tests examples"
+  },
+  "devDependencies": {
+    "prettier": "3.10.3"
+  },
+  "prettier": {
+    "printWidth": 100
+  }
+}
