@@ -1,0 +1,19 @@
+case,aov,lmer,effect,df,error_df,F
+split-plot,"aov(y ~ A * B + Error(block + block:plot))","lmer(y ~ A * B + (1 | block) + (1 | block:plot))",A,2,6,1.94944238
+split-plot,"aov(y ~ A * B + Error(block + block:plot))","lmer(y ~ A * B + (1 | block) + (1 | block:plot))",B,3,27,0.29748157
+split-plot,"aov(y ~ A * B + Error(block + block:plot))","lmer(y ~ A * B + (1 | block) + (1 | block:plot))",A:B,6,27,0.24630092
+split-split-plot,"aov(y ~ A * B * C + Error(block + block:plot + block:plot:sub))","lmer(y ~ A * B * C + (1 | block) + (1 | block:plot) + (1 | block:plot:sub))",A,1,2,14.92146217
+split-split-plot,"aov(y ~ A * B * C + Error(block + block:plot + block:plot:sub))","lmer(y ~ A * B * C + (1 | block) + (1 | block:plot) + (1 | block:plot:sub))",B,2,8,1.54313501
+split-split-plot,"aov(y ~ A * B * C + Error(block + block:plot + block:plot:sub))","lmer(y ~ A * B * C + (1 | block) + (1 | block:plot) + (1 | block:plot:sub))",A:B,2,8,0.01702717
+split-split-plot,"aov(y ~ A * B * C + Error(block + block:plot + block:plot:sub))","lmer(y ~ A * B * C + (1 | block) + (1 | block:plot) + (1 | block:plot:sub))",C,3,36,0.28221382
+split-split-plot,"aov(y ~ A * B * C + Error(block + block:plot + block:plot:sub))","lmer(y ~ A * B * C + (1 | block) + (1 | block:plot) + (1 | block:plot:sub))",A:C,3,36,1.03793045
+split-split-plot,"aov(y ~ A * B * C + Error(block + block:plot + block:plot:sub))","lmer(y ~ A * B * C + (1 | block) + (1 | block:plot) + (1 | block:plot:sub))",B:C,6,36,0.26731382
+split-split-plot,"aov(y ~ A * B * C + Error(block + block:plot + block:plot:sub))","lmer(y ~ A * B * C + (1 | block) + (1 | block:plot) + (1 | block:plot:sub))",A:B:C,6,36,1.48824113
+strip-plot,"aov(y ~ A * B + Error(block + block:down + block:across))","lmer(y ~ A * B + (1 | block) + (1 | block:down) + (1 | block:across))",A,2,6,0.18443991
+strip-plot,"aov(y ~ A * B + Error(block + block:down + block:across))","lmer(y ~ A * B + (1 | block) + (1 | block:down) + (1 | block:across))",B,3,9,1.54630339
+strip-plot,"aov(y ~ A * B + Error(block + block:down + block:across))","lmer(y ~ A * B + (1 | block) + (1 | block:down) + (1 | block:across))",A:B,6,18,0.65737196
+randomised blocks,"aov(y ~ A * B + Error(block))","lmer(y ~ A * B + (1 | block))",A,2,33,1.56997936
+randomised blocks,"aov(y ~ A * B + Error(block))","lmer(y ~ A * B + (1 | block))",B,3,33,1.62207133
+randomised blocks,"aov(y ~ A * B + Error(block))","lmer(y ~ A * B + (1 | block))",A:B,6,33,0.97336331
+samples in plots,"aov(y ~ A + Error(block + block:plot))","lmer(y ~ A + (1 | block) + (1 | block:plot))",A,3,9,0.34090694
+Latin square,"aov(y ~ A + Error(row + column))","lmer(y ~ A + (1 | row) + (1 | column))",A,4,12,0.77190663
