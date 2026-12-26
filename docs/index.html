@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>origami-splitplot: Unfold a split plot</title>
+<meta name="description" content="Takes nested and crossed field trials apart in three dimensions: one layer for each error term, and how many pieces it really has.">
+<style>
+:root{--bg:#fff;--panel:#f7f7f5;--ink:#191919;--muted:#5f5f5f;--line:#dcdcd8;--grid:#e7e7e7;--s1:#257de0;--s2:#e0601f;--s3:#009e7f;--grey:#9a9a9a;--cell:#ecebe6}
+@media (prefers-color-scheme:dark){:root{--bg:#191919;--panel:#222;--ink:#efefef;--muted:#a8a8a8;--line:#3b3b3b;--grid:#303030;--s1:#4b9cf2;--s2:#e06a2c;--s3:#10a585;--grey:#7d7d7d;--cell:#333}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Georgia,"Times New Roman",serif}
+main{max-width:960px;margin:0 auto;padding:32px 16px 64px}h1{font-size:1.9rem;line-height:1.25;margin:0 0 .4em}h2{font-size:1.35rem;margin:2.2em 0 .3em;padding-top:.6em;border-top:1px solid var(--line)}
+p{max-width:46em;margin:.5em 0 1em}a{color:var(--s1)}nav{font:14px system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:6px 18px;margin:1em 0}
+.demo{font:14px/1.45 system-ui,sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;margin-bottom:14px}
+.c{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;margin-bottom:10px}
+label{display:flex;flex-direction:column;gap:2px;color:var(--muted);flex:1 1 150px;max-width:230px}
+output{color:var(--ink);font-variant-numeric:tabular-nums}input[type=range]{width:100%;min-height:28px;accent-color:var(--s1)}
+select,button{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px 12px;min-height:42px}button{cursor:pointer}button:hover{border-color:var(--s1)}
+:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+svg{display:block;width:100%;height:auto;touch-action:pan-y}svg text{font:12px system-ui,sans-serif;fill:var(--muted)}svg text.i{fill:var(--ink)}svg text.m{text-anchor:middle;dominant-baseline:central}
+.stats{display:flex;flex-wrap:wrap;gap:6px 28px;margin:10px 0}.stats b{display:block;font-size:1.25rem;font-weight:600;font-variant-numeric:tabular-nums}.stats span{color:var(--muted);font-size:13px}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--muted);margin:4px 0}.key i{display:inline-block;width:18px;height:3px;margin-right:6px;vertical-align:middle}.key i.b{height:12px;width:12px;border-radius:2px}
+.note{color:var(--muted);font-size:13px;margin:.6em 0 0;max-width:none}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px 24px}.two h3{font-size:14px;margin:0 0 6px;font-weight:600}
+.wrap{position:relative}.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:4px 8px;font-size:12px;color:var(--ink);white-space:nowrap;display:none}
+table{border-collapse:collapse;font:14px system-ui,sans-serif}td,th{border-bottom:1px solid var(--line);padding:5px 14px 5px 0;text-align:right;font-variant-numeric:tabular-nums}th{color:var(--muted);font-weight:500}td:first-child,th:first-child{text-align:left}
+</style>
+</head>
+<body><main>
+<h1>Unfold a split plot</h1>
+<p>In a split plot one factor is given to large pieces of land and another to small ones. So there are two kinds of error, and mixing them up is one of the most common mistakes in field trials. Here you can take such layouts apart and count the pieces.</p>
+<nav><a href="#open">Take it apart</a><a href="#wrong">The wrong error</a><a href="#price">The price of splitting</a><a href="https://github.com/lunganlungpg/origami-splitplot/blob/main/docs/methods.md">Maths</a><a href="https://github.com/lunganlungpg/origami-splitplot">Code</a></nav>
+<section id="open"><h2>1. Take it apart</h2>
+<p>Each layer shows the pieces that were randomised together. Drag to turn it. Click an effect in the table: its layer lights up, and you see how many pieces really speak about it.</p>
+<div class="demo"><div class="c"><label>Layout<select id="kind"></select></label><span id="sz" style="display:contents"></span><label>Open <output id="op-o"></output><input type="range" id="op" min="0" max="100" value="80"></label></div>
+<p class="note" id="tx" style="margin-top:0"></p>
+<div class="two"><div><div id="solid" style="touch-action:none;cursor:grab"></div><div id="ky"></div><button id="re">Randomise again</button></div><div><div id="an" class="scroll"></div><p class="note" id="say" style="font-size:14px;color:var(--ink)"></p><h3 style="margin-top:14px">In R</h3><pre id="rf"></pre><h3 style="margin-top:14px">What is inside what</h3><div id="ha"></div></div></div></div></section>
+<section id="wrong"><h2>2. What the wrong error does</h2>
+<p>Trials without any real effect, analysed twice: with the error of the large pieces, and with one common error for everything, as if all small plots were independent. A 5 % test should give a false alarm in 5 % of the trials.</p>
+<div class="demo"><div class="c"><label>Trial<select id="wk"><option value="split-plot|A">Split plot, test of A</option><option value="samples in plots|A">Samples in plots, test of A</option></select></label><label>Small pieces in each large one <output id="wn-o"></output><input type="range" id="wn" min="2" max="12" value="4"></label><label>Variance between large pieces <output id="wv-o"></output><input type="range" id="wv" min="0" max="80" step="5" value="30"></label></div><div id="wb"></div><p class="note" id="wt"></p></div></section>
+<section id="price"><h2>3. The price of splitting</h2>
+<p>The same land and the same number of plots, once split and once with all combinations in random order. Splitting makes B more precise and A less precise.</p>
+<div class="demo"><div class="c"><label>Blocks <output id="pr-o"></output><input type="range" id="pr" min="2" max="8" value="4"></label><label>Levels of A <output id="pa-o"></output><input type="range" id="pa" min="2" max="6" value="3"></label><label>Levels of B <output id="pb-o"></output><input type="range" id="pb" min="2" max="8" value="4"></label><label>Variance between large pieces <output id="pv-o"></output><input type="range" id="pv" min="0" max="80" step="5" value="30"></label></div><div id="pp"></div><p class="note" id="pt"></p></div></section>
+<style>h3{font-size:14px;margin:0 0 6px;font-weight:600}.scroll{overflow-x:auto}#an tr.e{cursor:pointer}#an tr.e:hover td{color:var(--s1)}#an tr.on td{font-weight:600;color:var(--s1)}#an tr.s td{color:var(--muted);font-size:13px;padding-top:12px}pre{font:13px/1.5 ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px;overflow-x:auto;margin:0;white-space:pre-wrap}</style>
+</main>
+<script>
+/* small helpers: matrices, random numbers, charts */
+const $=id=>document.getElementById(id),val=id=>+$(id).value,out=(id,t)=>{$(id+'-o').textContent=t};
+const fmt=(x,d=2)=>Number.isFinite(x)?x.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}).replace('-','−'):'–';
+const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const gauss=u=>Math.sqrt(-2*Math.log(1-u()))*Math.cos(2*Math.PI*u());
+const shuffle=(a,u)=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(u()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const range=n=>Array.from({length:n},(_,i)=>i),zeros=(n,m)=>range(n).map(()=>new Array(m).fill(0));
+const T=A=>A[0].map((_,j)=>A.map(r=>r[j]));
+const mul=(A,B)=>{const m=B[0].length;return A.map(r=>{const o=new Array(m).fill(0);r.forEach((a,k)=>{if(a)for(let j=0;j<m;j++)o[j]+=a*B[k][j]});return o})};
+function inv(A){const n=A.length,M=A.map((r,i)=>[...r,...range(n).map(j=>+(i===j))]);for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;if(Math.abs(M[p][c])<1e-12)return null;[M[c],M[p]]=[M[p],M[c]];const d=M[c][c];for(let j=c;j<2*n;j++)M[c][j]/=d;for(let r=0;r<n;r++)if(r!==c&&M[r][c]){const f=M[r][c];for(let j=c;j<2*n;j++)M[r][j]-=f*M[c][j]}}return M.map(r=>r.slice(n))}
+const trace=A=>A.reduce((s,r,i)=>s+r[i],0);
+function ticks(a,b,n=5){const r=(b-a)/n,p=10**Math.floor(Math.log10(r)),s=[1,2,5,10].find(k=>k*p>=r*.999)*p,o=[];for(let t=Math.ceil(a/s-1e-9)*s;t<=b+s*1e-9;t+=s)o.push(+t.toPrecision(12));return o}
+const short=t=>Math.abs(t)>=1e5?t.toLocaleString('en-US',{notation:'compact'}):(''+(+t.toPrecision(6))).replace('-','−');
+/* line and point chart: {x:[a,b], y:[a,b], xl, yl, h, series:[{name,color,pts,dash,dots,area}], marks:[{x|y,label}], fx, fy} */
+function chart(id,o){const el=$(id),W=Math.max(320,Math.min(900,el.clientWidth||640)),H=o.h||270,L=58,R=16,TT=26,B=42,X=v=>L+(v-o.x[0])/(o.x[1]-o.x[0])*(W-L-R),Y=v=>H-B-(v-o.y[0])/(o.y[1]-o.y[0])*(H-B-TT),cl=v=>Math.max(o.y[0],Math.min(o.y[1],v));
+const fx=o.fx||short,fy=o.fy||short;let s='';
+for(const t of(o.yt||ticks(...o.y)))s+=`<line x1="${L}" x2="${W-R}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--grid)"/><text x="${L-8}" y="${Y(t)+4}" text-anchor="end">${fy(t)}</text>`;
+for(const t of(o.xt||ticks(...o.x,W<500?4:7)))s+=`<text x="${X(t)}" y="${H-B+18}" text-anchor="middle">${fx(t)}</text>`;
+s+=`<line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="var(--grey)"/><text x="${(L+W-R)/2}" y="${H-6}" text-anchor="middle">${o.xl||''}</text><text x="${L-46}" y="14">${o.yl||''}</text>`;
+for(const m of o.marks||[]){if('x' in m&&m.x>=o.x[0]&&m.x<=o.x[1]){const e=X(m.x)>W*.7;s+=`<line x1="${X(m.x)}" x2="${X(m.x)}" y1="${TT}" y2="${H-B}" stroke="var(--grey)" stroke-dasharray="3 3"/><text class="i" x="${X(m.x)+(e?-5:5)}" y="${TT+10}" text-anchor="${e?'end':'start'}">${m.label||''}</text>`}
+if('y' in m&&m.y>=o.y[0]&&m.y<=o.y[1])s+=`<line x1="${L}" x2="${W-R}" y1="${Y(m.y)}" y2="${Y(m.y)}" stroke="var(--grey)" stroke-dasharray="3 3"/><text class="i" x="${W-R}" y="${Y(m.y)-5}" text-anchor="end">${m.label||''}</text>`}
+for(const q of o.series){const p=q.pts.filter(a=>Number.isFinite(a[1]));if(q.dots)for(const a of p)s+=`<circle cx="${X(a[0]).toFixed(1)}" cy="${Y(cl(a[1])).toFixed(1)}" r="${q.r||4}" fill="${q.color}" stroke="var(--panel)" stroke-width="1.5"${a[2]?`><title>${a[2]}</title></circle>`:'/>'}`;
+if(!q.dots||q.line)s+=`<path d="${p.map((a,i)=>(i?'L':'M')+X(a[0]).toFixed(1)+' '+Y(cl(a[1])).toFixed(1)).join('')}" fill="none" stroke="${q.color}" stroke-width="2"${q.dash?' stroke-dasharray="6 4"':''}/>`}
+el.className='wrap';el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.alt||o.yl||''}">${s}<line class="h" y1="${TT}" y2="${H-B}" stroke="var(--grey)" visibility="hidden"/></svg><div class="tip"></div>`;
+const L0=o.series.filter(q=>!q.dots||q.line);if(!L0.length)return;const v=el.firstChild,h=v.querySelector('.h'),tip=el.lastChild;
+v.onpointermove=e=>{const b=v.getBoundingClientRect(),x=o.x[0]+((e.clientX-b.left)*W/b.width-L)/(W-L-R)*(o.x[1]-o.x[0]);if(x<o.x[0]||x>o.x[1]){v.onpointerleave();return}const nr=q=>q.pts.reduce((a,c)=>Math.abs(c[0]-x)<Math.abs(a[0]-x)?c:a),a=nr(L0[0]);h.setAttribute('x1',X(a[0]));h.setAttribute('x2',X(a[0]));h.setAttribute('visibility','visible');tip.innerHTML=(o.xn||'')+' '+fx(a[0])+L0.map(q=>`<br>${q.name}: ${(o.ft||fy)(nr(q)[1])}`).join('');tip.style.display='block';const px=X(a[0])*b.width/W;tip.style.left=Math.max(0,Math.min(b.width-tip.offsetWidth,px+10))+'px';tip.style.top='26px'};
+v.onpointerleave=()=>{h.setAttribute('visibility','hidden');tip.style.display='none'}}
+const key=(id,k)=>{$(id).className='key';$(id).innerHTML=k.map(([c,t,b])=>`<span><i${b?' class="b"':''} style="background:${c}"></i>${t}</span>`).join('')};
+const stats=(id,s)=>{$(id).className='stats';$(id).innerHTML=s.map(([v,t])=>`<div><b>${v}</b><span>${t}</span></div>`).join('')};
+/* field map: cell(r,c) gives null or {t:text, a:strength 0..1, color, b:border, title} */
+function field(id,R,C,cell,click,max=460){const w=44,el=$(id);let s='';for(let r=0;r<R;r++)for(let c=0;c<C;c++){const q=cell(r,c);const at=`x="${c*w+1.5}" y="${r*w+1.5}" width="${w-3}" height="${w-3}" rx="3"`;
+if(!q){s+=`<g data-r="${r}" data-c="${c}"><rect ${at} fill="transparent" stroke="var(--line)" stroke-dasharray="3 3"/></g>`;continue}
+s+=`<g data-r="${r}" data-c="${c}"><rect ${at} fill="var(--cell)"/>${q.a?`<rect ${at} fill="${q.color||'var(--s1)'}" opacity="${Math.min(1,q.a).toFixed(3)}"/>`:''}${q.b?`<rect ${at} fill="none" stroke="${q.b}" stroke-width="3"/>`:''}<text class="m i" x="${c*w+w/2}" y="${r*w+w/2}" style="font-size:${(''+(q.t??'')).length>2?12:15}px${q.ink?';fill:'+q.ink:''}">${q.t??''}</text>${q.title?`<title>${q.title}</title>`:''}</g>`}
+el.innerHTML=`<svg viewBox="0 0 ${C*w} ${R*w}" style="max-width:${Math.min(max,C*w)}px${click?';cursor:pointer':''}" role="img" aria-label="Field layout">${s}</svg>`;if(click)el.firstChild.onclick=e=>{const g=e.target.closest('g');if(g)click(+g.dataset.r,+g.dataset.c)}}
+let bars=(id,rows,o={})=>{const el=$(id),W=Math.max(320,Math.min(900,el.clientWidth||640)),h=30,L=o.left||150,R=64,m=o.max||Math.max(...rows.map(r=>r[1]).filter(Number.isFinite)),H=rows.length*h+6;el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.alt||'Bar chart'}">`+rows.map(([n,v,c],i)=>{const b=Number.isFinite(v)?Math.max(0,Math.min(1,v/m))*(W-L-R):0,rx=o.ref!=null?o.ref/m*(W-L-R):-1,tx=rx>=b-1&&rx<b+44?rx+6:b+6;return`<text class="i" x="${L-8}" y="${i*h+20}" text-anchor="end">${n}</text><rect x="${L}" y="${i*h+7}" width="${b.toFixed(1)}" height="18" rx="3" fill="${c||'var(--s1)'}"><title>${n}: ${(o.f||fmt)(v)}</title></rect><text class="i" x="${L+tx}" y="${i*h+20}">${(o.f||fmt)(v)}</text>`}).join('')+(o.ref!=null?`<line x1="${L+o.ref/m*(W-L-R)}" x2="${L+o.ref/m*(W-L-R)}" y1="2" y2="${H-2}" stroke="var(--ink)" stroke-dasharray="3 3"/>`:'')+'</svg>'};
+const live=(ids,f)=>{ids.forEach(i=>$(i).oninput=f);window.addEventListener('resize',f);f()};
+const O=(()=>{const M={};
+Object.assign(M,(()=>{
+// Model formulas of Wilkinson and Rogers: a + b, a:b, a*b, a/b, brackets.
+
+/** 'a/(b*c)' -> [['a'], ['a','b'], ['a','c'], ['a','b','c']]: terms as sorted lists of factors. */
+function expand(formula) {
+  const tokens = formula.match(/[A-Za-z_.][\w.]*|[+:*/()]/g) ?? [];
+  if (tokens.join("") !== formula.replace(/\s+/g, "")) throw new Error(`cannot read "${formula}"`);
+  let i = 0;
+  const key = (t) => t.join(":");
+  const unique = (T) => [...new Map(T.map((t) => [key(t), t])).values()];
+  const place = [...new Set(tokens)]; // factors keep the order in which the formula names them
+  const join = (s, t) =>
+    [...new Set([...s, ...t])].sort((x, y) => place.indexOf(x) - place.indexOf(y));
+  const cross = (S, T) => S.flatMap((s) => T.map((t) => join(s, t)));
+  const all = (S) => S.reduce(join, []);
+  const LEVEL = { "+": 1, "*": 2, "/": 3, ":": 4 };
+  const atom = () => {
+    const t = tokens[i++];
+    if (t === "(") {
+      const e = parse(1);
+      if (tokens[i++] !== ")") throw new Error(`a bracket is open in "${formula}"`);
+      return e;
+    }
+    if (!t || t in LEVEL || t === ")") throw new Error(`a factor is missing in "${formula}"`);
+    return [[t]];
+  };
+  const parse = (level) => {
+    let S = atom();
+    while (LEVEL[tokens[i]] >= level) {
+      const op = tokens[i++];
+      const T = parse(LEVEL[op] + 1);
+      if (op === "+") S = [...S, ...T];
+      else if (op === ":") S = cross(S, T);
+      else if (op === "*") S = [...S, ...T, ...cross(S, T)];
+      else S = [...S, ...cross([all(S)], T)];
+      S = unique(S);
+    }
+    return S;
+  };
+  const S = parse(1);
+  if (i < tokens.length) throw new Error(`cannot read "${formula}"`);
+  return S.sort((a, b) => a.length - b.length);
+}
+
+const nameOf = (term) => term.join(":") || "mean";
+return{expand,nameOf}})());
+Object.assign(M,(()=>{
+// Where is each effect estimated? Strata, degrees of freedom and error terms from the layout itself.
+const {expand, nameOf}=M;
+
+const inside = (s, t) => s.length < t.length && s.every((x) => t.includes(x));
+
+/** Class of every unit for a term: units with equal levels of all its factors share a number. */
+function classes(units, term) {
+  const seen = new Map();
+  return units.map((u) => {
+    const k = term.map((f) => u[f]).join("|");
+    if (!seen.has(k)) seen.set(k, seen.size);
+    return seen.get(k);
+  });
+}
+
+/** Trace of the product of two averaging operators: sum of n_ij^2 / (n_i n_j) over the cells. */
+function overlap(c, d) {
+  const n = new Map();
+  const [a, b] = [new Map(), new Map()];
+  c.forEach((x, i) => {
+    a.set(x, (a.get(x) ?? 0) + 1);
+    b.set(d[i], (b.get(d[i]) ?? 0) + 1);
+    const k = x * 100003 + d[i];
+    n.set(k, (n.get(k) ?? 0) + 1);
+  });
+  let s = 0;
+  for (const [k, m] of n) s += m ** 2 / (a.get(Math.floor(k / 100003)) * b.get(k % 100003));
+  return s;
+}
+
+/**
+ * Projections as sums of averaging operators. P_T = A_T - sum of P_U over all terms U inside T,
+ * so each projection is a list of coefficients, one for each term.
+ */
+function projections(terms) {
+  const out = new Map();
+  for (const t of terms) {
+    const c = new Map([[nameOf(t), 1]]);
+    for (const u of terms)
+      if (inside(u, t)) for (const [k, v] of out.get(nameOf(u))) c.set(k, (c.get(k) ?? 0) - v);
+    out.set(nameOf(t), c);
+  }
+  return out;
+}
+
+/**
+ * The skeleton of the analysis of variance.
+ * design: { units: [{factor: level, ...}], blocks: 'block/plot', treatments: 'A*B' }
+ * Returns strata with their degrees of freedom, the treatment terms estimated in each, and what is
+ * left for the error. `share` is the part of the information on a term in this stratum (1 = all).
+ */
+function skeleton({ units, blocks, treatments }) {
+  const B = [[], ...expand(blocks)];
+  const V = [[], ...expand(treatments)];
+  const [PB, PV] = [projections(B), projections(V)];
+  const [CB, CV] = [B, V].map((T) => new Map(T.map((t) => [nameOf(t), classes(units, t)])));
+  const memo = new Map();
+  const tr = (x, y, X, Y) => {
+    const k = `${x}~${y}`;
+    if (!memo.has(k)) memo.set(k, overlap(X.get(x), Y.get(y)));
+    return memo.get(k);
+  };
+  const trace = (p, q, X, Y) => {
+    let s = 0;
+    for (const [a, x] of p) for (const [b, y] of q) if (x && y) s += x * y * tr(a, b, X, Y);
+    return s;
+  };
+  const whole = (x) => Math.round(x * 1e6) / 1e6;
+  const strata = B.slice(1).map((t) => {
+    const p = PB.get(nameOf(t));
+    const df = whole(trace(p, p, CB, CB));
+    return { term: t, name: nameOf(t), df, pieces: new Set(CB.get(nameOf(t))).size, effects: [] };
+  });
+  for (const t of V.slice(1)) {
+    const q = PV.get(nameOf(t));
+    const df = whole(trace(q, q, CV, CV));
+    for (const s of strata) {
+      const share = df > 0 ? whole(trace(q, PB.get(s.name), CV, CB) / df) : 0;
+      if (share > 1e-6) s.effects.push({ name: nameOf(t), term: t, df, share });
+    }
+  }
+  for (const s of strata) s.errorDf = whole(s.df - s.effects.reduce((a, e) => a + e.df, 0));
+  return strata.filter((s) => s.df > 0);
+}
+
+/** Expected mean square of each stratum: which variances add up in it, and how many times. */
+function meanSquares({ units, blocks }) {
+  const B = expand(blocks);
+  const size = (t) => units.length / new Set(classes(units, t)).size;
+  return B.map((t) => ({
+    name: nameOf(t),
+    parts: B.filter((u) => nameOf(u) === nameOf(t) || inside(t, u)).map((u) => ({
+      variance: nameOf(u),
+      times: size(u),
+    })),
+  }));
+}
+
+/** Nesting diagram: terms by level, with a line where nothing lies between two terms. */
+function hasse(formula) {
+  const T = [[], ...expand(formula)];
+  const edges = [];
+  for (const s of T)
+    for (const t of T)
+      if (inside(s, t) && !T.some((u) => inside(s, u) && inside(u, t)))
+        edges.push([nameOf(s), nameOf(t)]);
+  const depth = new Map();
+  for (const t of T) {
+    const up = edges.filter((e) => e[1] === nameOf(t)).map((e) => depth.get(e[0]) + 1);
+    depth.set(nameOf(t), Math.max(0, ...up));
+  }
+  return { nodes: T.map((t) => ({ name: nameOf(t), depth: depth.get(nameOf(t)) })), edges };
+}
+
+/** Formulas for R: lme4 with random effects, and aov with strata. */
+function rFormulas({ blocks, treatments }) {
+  const B = expand(blocks);
+  const random = B.slice(0, -1).map((t) => `(1 | ${nameOf(t)})`);
+  const fixed = treatments.replace(/\s+/g, "").replace(/\*/g, " * ");
+  return {
+    lmer: `lmer(y ~ ${[fixed, ...random].join(" + ")})`,
+    aov: `aov(y ~ ${fixed} + Error(${B.slice(0, -1).map(nameOf).join(" + ")}))`,
+  };
+}
+
+/** Sums of squares and F tests of one data set. Balanced layouts only. */
+function analyse(design, y) {
+  const { units } = design;
+  const S = skeleton(design);
+  const mean = (c) => {
+    const [s, n] = [[], []];
+    c.forEach((k, i) => {
+      s[k] = (s[k] ?? 0) + y[i];
+      n[k] = (n[k] ?? 0) + 1;
+    });
+    return c.reduce((a, k) => a + s[k] ** 2 / n[k] ** 2, 0); // y' A y
+  };
+  const [B, V] = [design.blocks, design.treatments].map((f) => [[], ...expand(f)]);
+  const squares = (T) => {
+    const raw = new Map(T.map((t) => [nameOf(t), mean(classes(units, t))]));
+    const P = projections(T);
+    return new Map(
+      [...P].map(([k, c]) => [k, [...c].reduce((a, [t, x]) => a + x * raw.get(t), 0)]),
+    );
+  };
+  const [ssB, ssV] = [squares(B), squares(V)];
+  return S.map((s) => {
+    if (s.effects.some((e) => e.share < 1 - 1e-6))
+      throw new Error("an effect is split over strata");
+    const error = Math.max(0, ssB.get(s.name) - s.effects.reduce((a, e) => a + ssV.get(e.name), 0));
+    const ms = s.errorDf > 0 ? error / s.errorDf : NaN;
+    return {
+      ...s,
+      error,
+      ms,
+      effects: s.effects.map((e) => ({
+        ...e,
+        ss: ssV.get(e.name),
+        F: ssV.get(e.name) / e.df / ms,
+      })),
+    };
+  });
+}
+return{skeleton,meanSquares,hasse,rFormulas,analyse}})());
+Object.assign(M,(()=>{
+// The classical layouts, randomised, with the place of every unit in the field.
+
+const range = (n) => Array.from({ length: n }, (_, i) => i);
+
+function random(seed) {
+  let s = seed | 0;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const normal = (u) => Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u());
+function shuffled(n, u) {
+  const a = range(n);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(u() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/**
+ * kinds: what each size means. Every maker returns { units, blocks, treatments, across }.
+ * A unit has its factors and a rectangle x, y, w, h inside its block (block sides are 1).
+ */
+const KINDS = {
+  "split-plot": {
+    text: "A is applied to large plots, for example irrigation. Each large plot is split for B.",
+    sizes: { block: 4, A: 3, B: 4 },
+    make({ block, A, B }, u) {
+      const units = range(block).flatMap((b) => {
+        const a = shuffled(A, u);
+        return range(A).flatMap((m) => {
+          const s = shuffled(B, u);
+          return range(B).map((k) => ({
+            block: b,
+            plot: m,
+            sub: k,
+            A: a[m],
+            B: s[k],
+            at: [m / A, k / B, 1 / A, 1 / B],
+          }));
+        });
+      });
+      return { units, blocks: "block/plot/sub", treatments: "A*B" };
+    },
+  },
+  "split-split-plot": {
+    text: "The small plots are split once more for C, for example harvest dates.",
+    sizes: { block: 3, A: 2, B: 3, C: 4 },
+    make({ block, A, B, C }, u) {
+      const units = range(block).flatMap((b) => {
+        const a = shuffled(A, u);
+        return range(A).flatMap((m) => {
+          const s = shuffled(B, u);
+          return range(B).flatMap((k) => {
+            const c = shuffled(C, u);
+            return range(C).map((l) => ({
+              block: b,
+              plot: m,
+              sub: k,
+              subsub: l,
+              A: a[m],
+              B: s[k],
+              C: c[l],
+              at: [(m + l / C) / A, k / B, 1 / A / C, 1 / B],
+            }));
+          });
+        });
+      });
+      return { units, blocks: "block/plot/sub/subsub", treatments: "A*B*C" };
+    },
+  },
+  "strip-plot": {
+    text: "A runs in strips down the block, B in strips across it. Neither is inside the other.",
+    sizes: { block: 4, A: 3, B: 4 },
+    make({ block, A, B }, u) {
+      const units = range(block).flatMap((b) => {
+        const [a, s] = [shuffled(A, u), shuffled(B, u)];
+        return range(A).flatMap((m) =>
+          range(B).map((k) => ({
+            block: b,
+            down: m,
+            across: k,
+            A: a[m],
+            B: s[k],
+            at: [m / A, k / B, 1 / A, 1 / B],
+          })),
+        );
+      });
+      return { units, blocks: "block/(down*across)", treatments: "A*B" };
+    },
+  },
+  "randomised blocks": {
+    text: "Every combination of A and B gets its own plot, in random order. One error for all.",
+    sizes: { block: 4, A: 3, B: 4 },
+    make({ block, A, B }, u) {
+      const units = range(block).flatMap((b) => {
+        const t = shuffled(A * B, u);
+        return range(A * B).map((k) => ({
+          block: b,
+          plot: k,
+          A: Math.floor(t[k] / B),
+          B: t[k] % B,
+          at: [Math.floor(k / B) / A, (k % B) / B, 1 / A, 1 / B],
+        }));
+      });
+      return { units, blocks: "block/plot", treatments: "A*B" };
+    },
+  },
+  "samples in plots": {
+    text: "Several samples from each plot. They are not replicates: the treatment was given to plots.",
+    sizes: { block: 4, A: 4, sample: 3 },
+    make({ block, A, sample }, u) {
+      const units = range(block).flatMap((b) => {
+        const a = shuffled(A, u);
+        return range(A).flatMap((m) =>
+          range(sample).map((k) => ({
+            block: b,
+            plot: m,
+            sample: k,
+            A: a[m],
+            at: [m / A, k / sample, 1 / A, 1 / sample],
+          })),
+        );
+      });
+      return { units, blocks: "block/plot/sample", treatments: "A" };
+    },
+  },
+  "Latin square": {
+    text: "Rows and columns are both blocks. They cross, and every treatment is once in each.",
+    sizes: { A: 5 },
+    make({ A }, u) {
+      const [r, c, t] = [shuffled(A, u), shuffled(A, u), shuffled(A, u)];
+      const units = range(A * A).map((k) => {
+        const [i, j] = [Math.floor(k / A), k % A];
+        return { row: i, column: j, A: t[(r[i] + c[j]) % A], at: [j / A, i / A, 1 / A, 1 / A] };
+      });
+      return { units, blocks: "row*column", treatments: "A" };
+    },
+  },
+};
+
+function make(kind, sizes = {}, seed = 1) {
+  const k = KINDS[kind];
+  if (!k) throw new Error(`unknown design ${kind}`);
+  return { kind, ...k.make({ ...k.sizes, ...sizes }, random(seed)) };
+}
+
+/** Random yields: one normal deviation for every piece of every stratum. sd: name -> value. */
+function simulate(design, terms, sd, u) {
+  const y = design.units.map(() => 0);
+  for (const t of terms) {
+    const e = new Map();
+    design.units.forEach((q, i) => {
+      const k = t.map((f) => q[f]).join("|");
+      if (!e.has(k)) e.set(k, normal(u) * (sd[t.join(":")] ?? 0));
+      y[i] += e.get(k);
+    });
+  }
+  return y;
+}
+return{random,normal,KINDS,make,simulate}})());
+Object.assign(M,(()=>{
+// Boxes in three dimensions, turned and drawn as flat polygons. No library.
+
+/**
+ * The layout taken apart: one layer of boxes for every stratum. Pieces of a stratum are boxes with
+ * a gap; `open` between 0 and 1 lifts the layers off each other.
+ */
+function layers(design, strata, { open = 1, gap = 0.05, columns = 2 } = {}) {
+  const block = (u) => ("block" in u ? u.block : 0);
+  const n = new Set(design.units.map(block)).size;
+  const cols = Math.min(columns, n);
+  const rows = Math.ceil(n / cols);
+  const out = [];
+  strata.forEach((s, level) => {
+    const pieces = new Map();
+    for (const u of design.units) {
+      const k = s.term.map((f) => u[f]).join("|");
+      const [x, y] = [
+        (block(u) % cols) * 1.12 + u.at[0],
+        Math.floor(block(u) / cols) * 1.12 + u.at[1],
+      ];
+      const p = pieces.get(k) ?? {
+        x0: Infinity,
+        y0: Infinity,
+        x1: -Infinity,
+        y1: -Infinity,
+        units: [],
+      };
+      p.x0 = Math.min(p.x0, x);
+      p.y0 = Math.min(p.y0, y);
+      p.x1 = Math.max(p.x1, x + u.at[2]);
+      p.y1 = Math.max(p.y1, y + u.at[3]);
+      p.units.push(u);
+      pieces.set(k, p);
+    }
+    const thick = 0.1;
+    const z = level * (thick + 0.012 + 0.62 * open);
+    for (const p of pieces.values()) {
+      const g = level ? (gap * Math.min(p.x1 - p.x0, p.y1 - p.y0, 0.4)) / 0.4 : 0;
+      out.push({
+        level,
+        stratum: s,
+        units: p.units,
+        box: [p.x0 + g, p.y0 + g, z, p.x1 - g, p.y1 - g, z + thick],
+      });
+    }
+  });
+  const w = cols * 1.12 - 0.12;
+  const d = rows * 1.12 - 0.12;
+  return { boxes: out, centre: [w / 2, d / 2, ((strata.length - 1) * (0.112 + 0.62 * open)) / 2] };
+}
+
+/** Project a point: turn around the vertical axis, then tilt. Returns [x, y, depth]. */
+function project([x, y, z], [cx, cy, cz], turn, tilt) {
+  const [a, b, c] = [x - cx, y - cy, z - cz];
+  const [p, q] = [a * Math.cos(turn) - b * Math.sin(turn), a * Math.sin(turn) + b * Math.cos(turn)];
+  return [p, q * Math.sin(tilt) - c * Math.cos(tilt), q * Math.cos(tilt) + c * Math.sin(tilt)];
+}
+
+/** The three visible faces of each box, those further away first. */
+function faces({ boxes, centre }, turn, tilt) {
+  const out = [];
+  const [s, c] = [Math.sin(turn), Math.cos(turn)];
+  boxes.forEach((b, index) => {
+    const [x0, y0, z0, x1, y1, z1] = b.box;
+    const P = (x, y, z) => project([x, y, z], centre, turn, tilt);
+    const mid = P((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)[2];
+    const side = [];
+    side.push([c > 0 ? y1 : y0, "y"], [s > 0 ? x1 : x0, "x"]);
+    for (const [v, axis] of side) {
+      const pts =
+        axis === "y"
+          ? [P(x0, v, z0), P(x1, v, z0), P(x1, v, z1), P(x0, v, z1)]
+          : [P(v, y0, z0), P(v, y1, z0), P(v, y1, z1), P(v, y0, z1)];
+      out.push({ index, side: axis, points: pts, order: [b.level, mid, 0] });
+    }
+    out.push({
+      index,
+      side: "top",
+      points: [P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)],
+      order: [b.level, mid, 1],
+    });
+  });
+  return out.sort(
+    (a, b) => a.order[0] - b.order[0] || a.order[1] - b.order[1] || a.order[2] - b.order[2],
+  );
+}
+return{layers,project,faces}})());
+Object.assign(M,(()=>{
+// The F distribution, by numerical integration of the beta density.
+
+/** Probability that a value of the F(a, b) distribution exceeds x. */
+function tailF(x, a, b) {
+  if (x <= 0) return 1;
+  const z = b / (b + a * x);
+  // substitute t = sin^2(s): the integrand is then bounded for all degrees of freedom
+  const n = 2000;
+  const top = Math.asin(Math.sqrt(z));
+  const f = (s) => Math.sin(s) ** (b - 1) * Math.cos(s) ** (a - 1);
+  const area = (to) => {
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += f(((i + 0.5) / n) * to);
+    return (sum / n) * to;
+  };
+  return area(top) / area(Math.PI / 2);
+}
+
+/** Value that F(a, b) exceeds with probability alpha. */
+function criticalF(a, b, alpha = 0.05) {
+  let [lo, hi] = [0, 1];
+  while (tailF(hi, a, b) > alpha) hi *= 2;
+  for (let k = 0; k < 40; k++) {
+    const m = (lo + hi) / 2;
+    if (tailF(m, a, b) > alpha) lo = m;
+    else hi = m;
+  }
+  return (lo + hi) / 2;
+}
+return{tailF,criticalF}})());
+return M})();
+const COL=['#2f86e6','#e0601f','#10a585','#9068c0','#c9a227','#d0508a'],LB={block:'Blocks',A:'Levels of A',B:'Levels of B',C:'Levels of C',sample:'Samples in each plot'},WORD={block:'blocks','block:plot':'large plots','block:plot:sub':'small plots','block:plot:sub:subsub':'smallest plots','block:down':'strips down','block:across':'strips across','block:down:across':'crossings','block:plot:sample':'samples',row:'rows',column:'columns','row:column':'plots'};
+let seed=2,D,S,pick=null,turn=.6,tilt=.62,raf=0;
+$('kind').innerHTML=Object.keys(O.KINDS).map(k=>`<option>${k}</option>`).join('');
+const word=s=>s.name==='block:plot'&&D.kind==='randomised blocks'?'plots':s.name==='block:plot'&&D.kind==='samples in plots'?'plots':WORD[s.name];
+function sizes(){const k=O.KINDS[$('kind').value].sizes;$('sz').innerHTML=Object.entries(k).map(([n,v])=>`<label>${LB[n]} <output id="z${n}-o">${v}</output><input type="range" id="z${n}" min="${n==='A'&&$('kind').value==='Latin square'?3:2}" max="${n==='block'?6:n==='A'?6:n==='sample'?8:5}" value="${v}"></label>`).join('');$('sz').querySelectorAll('input').forEach(i=>i.oninput=()=>{out(i.id,i.value);build()})}
+function build(){const k=$('kind').value,z={};for(const n in O.KINDS[k].sizes)z[n]=val('z'+n);D=O.make(k,z,seed);S=O.skeleton(D);$('tx').textContent=O.KINDS[k].text;const E=S.flatMap(s=>s.effects.map(e=>e.name));if(!E.includes(pick))pick=E[0];table();draw();const R=O.rFormulas(D);$('rf').textContent=R.lmer+'\n'+R.aov;diagram()}
+function table(){$('an').innerHTML='<table><tr><th>Source</th><th>Pieces</th><th>df</th></tr>'+S.map(s=>`<tr class="s"><td>${word(s)}</td><td>${s.pieces}</td><td></td></tr>`+s.effects.map(e=>`<tr class="e${e.name===pick?' on':''}" data-e="${e.name}" tabindex="0"><td>&nbsp;&nbsp;${e.name.replaceAll(':',' × ')}</td><td></td><td>${e.df}</td></tr>`).join('')+(s.errorDf?`<tr><td>&nbsp;&nbsp;${s.effects.length?'error for '+(s.effects.length>1?'these':'it'):'between '+word(s)}</td><td></td><td>${s.errorDf}</td></tr>`:'')).join('')+'</table>';
+$('an').querySelectorAll('.e').forEach(r=>r.onclick=r.onkeydown=e=>{if(e.type==='keydown'&&e.key!=='Enter')return;pick=r.dataset.e;table();draw()});
+const s=S.find(q=>q.effects.some(e=>e.name===pick)),e=s.effects.find(q=>q.name===pick),k=D.units.length/s.pieces;$('say').innerHTML=`<b>${pick.replaceAll(':',' × ')}</b> is judged by ${s.pieces} ${word(s)}, with ${s.errorDf} degrees of freedom for the error.`+(k>1?` The ${D.units.length} ${word(S.at(-1))} do not count here: ${k} of them share each piece.`:'')+(s.errorDf<6?' That is very little. More blocks would help.':'')}
+function draw(){const L=O.layers(D,S,{open:val('op')/60}),F=O.faces(L,turn,tilt),on=S.findIndex(q=>q.effects.some(e=>e.name===pick)),W=460,H=430,P=F.flatMap(f=>f.points),r=Math.max(...P.map(p=>Math.abs(p[0])),1),y0=Math.min(...P.map(p=>p[1])),y1=Math.max(...P.map(p=>p[1])),k=Math.min((W-16)/2/r,(H-16)/(y1-y0)),at=p=>`${(W/2+p[0]*k).toFixed(1)} ${(8+(H-16)/2+(p[1]-(y0+y1)/2)*k).toFixed(1)}`,fac=pick.split(':'),lv=u=>fac.length===1?u[pick]:null;let s='';
+for(const f of F){const b=L.boxes[f.index],hit=b.level===on,c=hit?(fac.length===1?COL[b.units[0][pick]%6]:COL[fac.reduce((a,q)=>a+b.units[0][q],0)%6]):'var(--grey)',d='M'+f.points.map(at).join('L')+'Z',o=hit?1:.32;s+=`<path d="${d}" fill="${c}" fill-opacity="${o}" stroke="var(--panel)" stroke-width="1"/>`+(f.side==='top'?'':`<path d="${d}" fill="#000" opacity="${hit?(f.side==='y'?.2:.36):.1}"/>`)}
+$('solid').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="The layout as ${S.length} layers of boxes">${s}</svg>`;const n=fac.length===1?new Set(D.units.map(u=>u[pick])).size:0;key('ky',n?range(Math.min(n,6)).map(i=>[COL[i],pick+(i+1),1]):[['var(--s1)',`layer of ${pick.replaceAll(':',' × ')}`,1]])}
+function diagram(){const h=O.hasse(D.blocks),m=Math.max(...h.nodes.map(n=>n.depth)),W=340,R=52,by=range(m+1).map(d=>h.nodes.filter(n=>n.depth===d)),pos={};by.forEach((L,d)=>L.forEach((n,i)=>pos[n.name]=[W*(i+1)/(L.length+1),18+d*R]));const nm=n=>n==='mean'?'field':(WORD[n]==='large plots'&&D.kind!=='split-plot'&&D.kind!=='split-split-plot'?'plots':WORD[n]);
+$('ha').innerHTML=`<svg viewBox="0 0 ${W} ${m*R+36}" style="max-width:360px" role="img" aria-label="Nesting diagram">`+h.edges.map(([a,b])=>`<line x1="${pos[a][0]}" y1="${pos[a][1]+9}" x2="${pos[b][0]}" y2="${pos[b][1]-11}" stroke="var(--grey)"/>`).join('')+h.nodes.map(n=>{const s=S.find(q=>q.name===n.name),t=nm(n.name)+(s?` (${s.pieces}), ${s.df} df`:'');return`<text class="i m" x="${pos[n.name][0]}" y="${pos[n.name][1]}">${t}</text>`}).join('')+'</svg>'}
+$('kind').oninput=()=>{pick=null;sizes();build()};$('op').oninput=()=>{out('op',val('op')+' %');draw()};$('re').onclick=()=>{seed++;build()};
+const sd=$('solid');let p0=null;sd.onpointerdown=e=>{p0=[e.clientX,e.clientY,turn,tilt];sd.setPointerCapture(e.pointerId)};sd.onpointermove=e=>{if(!p0)return;turn=p0[2]+(e.clientX-p0[0])/140;tilt=Math.min(1.45,Math.max(.2,p0[3]+(e.clientY-p0[1])/200));cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)};sd.onpointerup=sd.onpointercancel=()=>p0=null;
+let tm=0;function wrong(){const[k,ef]=$('wk').value.split('|'),n=val('wn'),v=val('wv')/100;out('wn',n);out('wv',val('wv')+' % of all');clearTimeout(tm);tm=setTimeout(()=>{const d=O.make(k,k==='split-plot'?{B:n}:{sample:n}),T=O.expand(d.blocks),fi=O.nameOf(T.at(-1)),sd={block:1,'block:plot':Math.sqrt(v),[fi]:Math.sqrt(1-v)},u=O.random(5),q=O.analyse(d,O.simulate(d,T,sd,u)),a=q.find(s=>s.name==='block:plot'),df=a.effects[0].df,c1=O.criticalF(df,a.errorDf),c2=O.criticalF(df,a.errorDf+q.at(-1).errorDf);let r=0,w=0;const N=1500;for(let i=0;i<N;i++){const t=O.analyse(d,O.simulate(d,T,sd,u)),b=t.find(s=>s.name==='block:plot'),m=b.effects[0].ss/df;r+=m/b.ms>c1;w+=m/((b.error+t.at(-1).error)/(a.errorDf+q.at(-1).errorDf))>c2}
+bars('wb',[['error of the large pieces',100*r/N],['one error for everything',100*w/N,'var(--s2)']],{left:180,max:100,ref:5,f:x=>fmt(x,0)+' %'});$('wt').textContent=`${N.toLocaleString('en-US')} simulated trials. Degrees of freedom of the error: ${a.errorDf} (right) and ${a.errorDf+q.at(-1).errorDf} (wrong). Dashed line: 5 %.`},120)}
+live(['wk','wn','wv'],wrong);
+function price(){const r=val('pr'),a=val('pa'),b=val('pb'),v=val('pv')/100;out('pr',r);out('pa',a);out('pb',b);out('pv',val('pv')+' % of all');const A1=Math.sqrt(2*(1-v+b*v)/(r*b)),A0=Math.sqrt(2/(r*b)),B1=Math.sqrt(2*(1-v)/(r*a)),B0=Math.sqrt(2/(r*a));bars('pp',[['A, split',A1],['A, all in random order',A0,'var(--grey)'],['B, split',B1],['B, all in random order',B0,'var(--grey)']],{left:170});
+const e=(r-1)*(a-1);$('pt').textContent=`Standard error of a difference between two levels, in plot standard deviations. Error degrees of freedom for A: ${e} if split, ${(r-1)*(a*b-1)} otherwise.`+(e<6?' With so few the test of A is very weak.':'')}
+live(['pr','pa','pb','pv'],price);sizes();out('op','80 %');build();
+</script>
+</body>
+</html>
