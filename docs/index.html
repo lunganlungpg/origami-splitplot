@@ -44,7 +44,7 @@ table{border-collapse:collapse;font:14px system-ui,sans-serif}td,th{border-botto
 <p>Each layer shows the pieces that were randomised together. Drag to turn it. Click an effect in the table: its layer lights up, and you see how many pieces really speak about it.</p>
 <div class="demo"><div class="c"><label>Layout<select id="kind"></select></label><span id="sz" style="display:contents"></span><label>Open <output id="op-o"></output><input type="range" id="op" min="0" max="100" value="80"></label></div>
 <p class="note" id="tx" style="margin-top:0"></p>
-<div class="two"><div><div id="solid" style="touch-action:none;cursor:grab"></div><div id="ky"></div><button id="re">Randomise again</button></div><div><div id="an" class="scroll"></div><p class="note" id="say" style="font-size:14px;color:var(--ink)"></p><h3 style="margin-top:14px">In R</h3><pre id="rf"></pre><h3 style="margin-top:14px">What is inside what</h3><div id="ha"></div></div></div></div></section>
+<div class="two"><div><div id="solid" style="touch-action:none;cursor:grab"></div><div id="ky"></div><div style="display:flex;gap:10px;flex-wrap:wrap"><button id="re">Randomise again</button><button id="fb">Download the field book (CSV)</button></div></div><div><div id="an" class="scroll"></div><p class="note" id="say" style="font-size:14px;color:var(--ink)"></p><h3 style="margin-top:14px">In R</h3><pre id="rf"></pre><h3 style="margin-top:14px">What is inside what</h3><div id="ha"></div></div></div></div></section>
 <section id="wrong"><h2>2. What the wrong error does</h2>
 <p>Trials without any real effect, analysed twice: with the error of the large pieces, and with one common error for everything, as if all small plots were independent. A 5 % test should give a false alarm in 5 % of the trials.</p>
 <div class="demo"><div class="c"><label>Trial<select id="wk"><option value="split-plot|A">Split plot, test of A</option><option value="samples in plots|A">Samples in plots, test of A</option></select></label><label>Small pieces in each large one <output id="wn-o"></output><input type="range" id="wn" min="2" max="12" value="4"></label><label>Variance between large pieces <output id="wv-o"></output><input type="range" id="wv" min="0" max="80" step="5" value="30"></label></div><div id="wb"></div><p class="note" id="wt"></p></div></section>
@@ -65,7 +65,7 @@ const T=A=>A[0].map((_,j)=>A.map(r=>r[j]));
 const mul=(A,B)=>{const m=B[0].length;return A.map(r=>{const o=new Array(m).fill(0);r.forEach((a,k)=>{if(a)for(let j=0;j<m;j++)o[j]+=a*B[k][j]});return o})};
 function inv(A){const n=A.length,M=A.map((r,i)=>[...r,...range(n).map(j=>+(i===j))]);for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;if(Math.abs(M[p][c])<1e-12)return null;[M[c],M[p]]=[M[p],M[c]];const d=M[c][c];for(let j=c;j<2*n;j++)M[c][j]/=d;for(let r=0;r<n;r++)if(r!==c&&M[r][c]){const f=M[r][c];for(let j=c;j<2*n;j++)M[r][j]-=f*M[c][j]}}return M.map(r=>r.slice(n))}
 const trace=A=>A.reduce((s,r,i)=>s+r[i],0);
-function ticks(a,b,n=5){const r=(b-a)/n,p=10**Math.floor(Math.log10(r)),s=[1,2,5,10].find(k=>k*p>=r*.999)*p,o=[];for(let t=Math.ceil(a/s-1e-9)*s;t<=b+s*1e-9;t+=s)o.push(+t.toPrecision(12));return o}
+function ticks(a,b,n=5){const r=(b-a)/n,p=10**Math.floor(Math.log10(r)),s=[1,2,5,10].find(k=>k*p>=r*.999)*p,o=[];for(let i=Math.ceil(a/s-1e-9);i*s<=b+s*1e-9;i++)o.push(+(i*s).toPrecision(12));return o}
 const short=t=>Math.abs(t)>=1e5?t.toLocaleString('en-US',{notation:'compact'}):(''+(+t.toPrecision(6))).replace('-','−');
 /* line and point chart: {x:[a,b], y:[a,b], xl, yl, h, series:[{name,color,pts,dash,dots,area}], marks:[{x|y,label}], fx, fy} */
 function chart(id,o){const el=$(id),W=Math.max(320,Math.min(900,el.clientWidth||640)),H=o.h||270,L=58,R=16,TT=26,B=42,X=v=>L+(v-o.x[0])/(o.x[1]-o.x[0])*(W-L-R),Y=v=>H-B-(v-o.y[0])/(o.y[1]-o.y[0])*(H-B-TT),cl=v=>Math.max(o.y[0],Math.min(o.y[1],v));
@@ -454,6 +454,29 @@ function make(kind, sizes = {}, seed = 1) {
   return { kind, ...k.make({ ...k.sizes, ...sizes }, random(seed)) };
 }
 
+/**
+ * The field book: one line for each unit in the order of a walk through the field, with the levels
+ * of the treatments and an empty column for the result. names: { A: ["dry", "wet"], ... } (optional).
+ */
+function fieldBook(design, { names = {}, result = "y" } = {}) {
+  const { units, treatments } = design;
+  const factors = [...new Set(treatments.match(/\w+/g))];
+  const places = Object.keys(units[0]).filter((k) => k !== "at" && !factors.includes(k));
+  const cell = (x) => (/[",;\n]/.test(x) ? `"${String(x).replaceAll('"', '""')}"` : String(x));
+  const level = (f, i) => {
+    if (names[f] && names[f][i] === undefined) throw new Error(`${f} needs more names`);
+    return names[f] ? names[f][i] : f + (i + 1);
+  };
+  const head = ["unit", ...places, ...factors, result];
+  const rows = units.map((u, i) => [
+    i + 1,
+    ...places.map((k) => u[k] + 1),
+    ...factors.map((f) => level(f, u[f])),
+    "",
+  ]);
+  return [head, ...rows].map((r) => r.map(cell).join(",")).join("\n") + "\n";
+}
+
 /** Random yields: one normal deviation for every piece of every stratum. sd: name -> value. */
 function simulate(design, terms, sd, u) {
   const y = design.units.map(() => 0);
@@ -467,7 +490,7 @@ function simulate(design, terms, sd, u) {
   }
   return y;
 }
-return{random,normal,KINDS,make,simulate}})());
+return{random,normal,KINDS,make,fieldBook,simulate}})());
 Object.assign(M,(()=>{
 // Boxes in three dimensions, turned and drawn as flat polygons. No library.
 
@@ -602,7 +625,7 @@ for(const f of F){const b=L.boxes[f.index],hit=b.level===on,c=hit?(fac.length===
 $('solid').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="The layout as ${S.length} layers of boxes">${s}</svg>`;const n=fac.length===1?new Set(D.units.map(u=>u[pick])).size:0;key('ky',n?range(Math.min(n,6)).map(i=>[COL[i],pick+(i+1),1]):[['var(--s1)',`layer of ${pick.replaceAll(':',' × ')}`,1]])}
 function diagram(){const h=O.hasse(D.blocks),m=Math.max(...h.nodes.map(n=>n.depth)),W=340,R=52,by=range(m+1).map(d=>h.nodes.filter(n=>n.depth===d)),pos={};by.forEach((L,d)=>L.forEach((n,i)=>pos[n.name]=[W*(i+1)/(L.length+1),18+d*R]));const nm=n=>n==='mean'?'field':(WORD[n]==='large plots'&&D.kind!=='split-plot'&&D.kind!=='split-split-plot'?'plots':WORD[n]);
 $('ha').innerHTML=`<svg viewBox="0 0 ${W} ${m*R+36}" style="max-width:360px" role="img" aria-label="Nesting diagram">`+h.edges.map(([a,b])=>`<line x1="${pos[a][0]}" y1="${pos[a][1]+9}" x2="${pos[b][0]}" y2="${pos[b][1]-11}" stroke="var(--grey)"/>`).join('')+h.nodes.map(n=>{const s=S.find(q=>q.name===n.name),t=nm(n.name)+(s?` (${s.pieces}), ${s.df} df`:'');return`<text class="i m" x="${pos[n.name][0]}" y="${pos[n.name][1]}">${t}</text>`}).join('')+'</svg>'}
-$('kind').oninput=()=>{pick=null;sizes();build()};$('op').oninput=()=>{out('op',val('op')+' %');draw()};$('re').onclick=()=>{seed++;build()};
+$('kind').oninput=()=>{pick=null;sizes();build()};$('op').oninput=()=>{out('op',val('op')+' %');draw()};$('re').onclick=()=>{seed++;build()};$('fb').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([O.fieldBook(D)],{type:'text/csv'}));a.download=`field-book-${D.kind.replaceAll(' ','-').toLowerCase()}-${seed}.csv`;a.click();URL.revokeObjectURL(a.href)};
 const sd=$('solid');let p0=null;sd.onpointerdown=e=>{p0=[e.clientX,e.clientY,turn,tilt];sd.setPointerCapture(e.pointerId)};sd.onpointermove=e=>{if(!p0)return;turn=p0[2]+(e.clientX-p0[0])/140;tilt=Math.min(1.45,Math.max(.2,p0[3]+(e.clientY-p0[1])/200));cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)};sd.onpointerup=sd.onpointercancel=()=>p0=null;
 let tm=0;function wrong(){const[k,ef]=$('wk').value.split('|'),n=val('wn'),v=val('wv')/100;out('wn',n);out('wv',val('wv')+' % of all');clearTimeout(tm);tm=setTimeout(()=>{const d=O.make(k,k==='split-plot'?{B:n}:{sample:n}),T=O.expand(d.blocks),fi=O.nameOf(T.at(-1)),sd={block:1,'block:plot':Math.sqrt(v),[fi]:Math.sqrt(1-v)},u=O.random(5),q=O.analyse(d,O.simulate(d,T,sd,u)),a=q.find(s=>s.name==='block:plot'),df=a.effects[0].df,c1=O.criticalF(df,a.errorDf),c2=O.criticalF(df,a.errorDf+q.at(-1).errorDf);let r=0,w=0;const N=1500;for(let i=0;i<N;i++){const t=O.analyse(d,O.simulate(d,T,sd,u)),b=t.find(s=>s.name==='block:plot'),m=b.effects[0].ss/df;r+=m/b.ms>c1;w+=m/((b.error+t.at(-1).error)/(a.errorDf+q.at(-1).errorDf))>c2}
 bars('wb',[['error of the large pieces',100*r/N],['one error for everything',100*w/N,'var(--s2)']],{left:180,max:100,ref:5,f:x=>fmt(x,0)+' %'});$('wt').textContent=`${N.toLocaleString('en-US')} simulated trials. Degrees of freedom of the error: ${a.errorDf} (right) and ${a.errorDf+q.at(-1).errorDf} (wrong). Dashed line: 5 %.`},120)}

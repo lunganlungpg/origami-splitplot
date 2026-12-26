@@ -149,6 +149,29 @@ export function make(kind, sizes = {}, seed = 1) {
   return { kind, ...k.make({ ...k.sizes, ...sizes }, random(seed)) };
 }
 
+/**
+ * The field book: one line for each unit in the order of a walk through the field, with the levels
+ * of the treatments and an empty column for the result. names: { A: ["dry", "wet"], ... } (optional).
+ */
+export function fieldBook(design, { names = {}, result = "y" } = {}) {
+  const { units, treatments } = design;
+  const factors = [...new Set(treatments.match(/\w+/g))];
+  const places = Object.keys(units[0]).filter((k) => k !== "at" && !factors.includes(k));
+  const cell = (x) => (/[",;\n]/.test(x) ? `"${String(x).replaceAll('"', '""')}"` : String(x));
+  const level = (f, i) => {
+    if (names[f] && names[f][i] === undefined) throw new Error(`${f} needs more names`);
+    return names[f] ? names[f][i] : f + (i + 1);
+  };
+  const head = ["unit", ...places, ...factors, result];
+  const rows = units.map((u, i) => [
+    i + 1,
+    ...places.map((k) => u[k] + 1),
+    ...factors.map((f) => level(f, u[f])),
+    "",
+  ]);
+  return [head, ...rows].map((r) => r.map(cell).join(",")).join("\n") + "\n";
+}
+
 /** Random yields: one normal deviation for every piece of every stratum. sd: name -> value. */
 export function simulate(design, terms, sd, u) {
   const y = design.units.map(() => 0);
