@@ -1,0 +1,20 @@
+design,stratum,pieces,df,effects,error_df
+split-plot,block,4,3,-,3
+split-plot,block:plot,12,8,A (2),6
+split-plot,block:plot:sub,48,36,B (3) A:B (6),27
+split-split-plot,block,3,2,-,2
+split-split-plot,block:plot,6,3,A (1),2
+split-split-plot,block:plot:sub,18,12,B (2) A:B (2),8
+split-split-plot,block:plot:sub:subsub,72,54,C (3) A:C (3) B:C (6) A:B:C (6),36
+strip-plot,block,4,3,-,3
+strip-plot,block:down,12,8,A (2),6
+strip-plot,block:across,16,12,B (3),9
+strip-plot,block:down:across,48,24,A:B (6),18
+randomised blocks,block,4,3,-,3
+randomised blocks,block:plot,48,44,A (2) B (3) A:B (6),33
+samples in plots,block,4,3,-,3
+samples in plots,block:plot,16,12,A (3),9
+samples in plots,block:plot:sample,48,32,-,32
+Latin square,row,5,4,-,4
+Latin square,column,5,4,-,4
+Latin square,row:column,25,16,A (4),12

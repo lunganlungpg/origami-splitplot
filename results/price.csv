@@ -1,0 +1,5 @@
+variance_between_large_pieces,se_A_split,se_A_blocks,se_B_split,se_B_blocks,error_df_A_split,error_df_A_blocks
+0,0.354,0.354,0.408,0.408,6,33
+0.2,0.447,0.354,0.365,0.408,6,33
+0.4,0.524,0.354,0.316,0.408,6,33
+0.6,0.592,0.354,0.258,0.408,6,33
